@@ -43,6 +43,11 @@ struct SettingsPage: View {
                         }
                         Button { api.rotatePairCode() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.plain).padding(.leading, 6)
                     }
+                    TimelineView(.periodic(from: .now, by: 1)) { t in
+                        let left = api.pairLockedUntil.timeIntervalSince(t.date)
+                        Text(left > 0 ? "Locked after 5 wrong codes. Try again in \(Fmt.duration(left))." : "Works only while this page is open.")
+                            .font(Theme.mono(9)).foregroundStyle(left > 0 ? Theme.red : Theme.faint)
+                    }
                     Row(k: "API", v: "http://\(NetFacts.lanIP):\(api.port)")
                     Row(k: "Bonjour", v: APIServer.serviceType)
                     Row(k: "Requests served", v: "\(api.requests)")

@@ -10,7 +10,8 @@ and passes it to `xcodebuild` as `DH_PAIR_TOKEN` / `DH_MAC_NAME`. They land only
 built app's Info.plist (`DHPairToken`, `DHMacName`) — never in source. On first launch
 `Client` adopts them, so a phone installed from this Mac is paired with no code entry.
 
-The 6-digit code from the Mac's Settings page still works for any other phone, after
+The token is stored in the iPhone's Keychain. The 6-digit code from the Mac's Settings page
+(accepted only while that page is open, locked after five wrong tries) still works for any other phone, after
 an Unpair (which disables auto-pairing until the next code pair), or if the Mac's token
 is reset (the phone gets a 401 and drops back to the pairing screen).
 

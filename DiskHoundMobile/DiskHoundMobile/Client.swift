@@ -12,7 +12,7 @@ final class Client {
 
     var host: String = UserDefaults.standard.string(forKey: "host") ?? ""
     var port: Int = UserDefaults.standard.integer(forKey: "port")
-    var token: String = UserDefaults.standard.string(forKey: "token") ?? ""
+    var token = ""
     var macName: String = UserDefaults.standard.string(forKey: "macName") ?? ""
     var discovered: [(name: String, host: String, port: Int)] = []
 
@@ -27,7 +27,7 @@ final class Client {
     var growing: [FileEntry] = []
     var newFiles: [FileEntry] = []
     var folders: [DirEntry] = []
-    var pushToken: String = UserDefaults.standard.string(forKey: "pushToken") ?? ""
+    var pushToken = ""
     var pushRegistered = false
     var macReachLog: [(Date, Bool)] = []
     /// Which path last worked: "LAN" (router) or "Peer-to-peer" (direct AWDL, bypasses router isolation).
@@ -48,6 +48,12 @@ final class Client {
     /// Builds installed by DiskHoundMobile/deploy.sh carry the Mac's API token,
     /// so the phone is paired the moment it launches — no code entry.
     private init() {
+        // Tokens lived in UserDefaults before 1.1; move the pairing token to the Keychain.
+        let d = UserDefaults.standard
+        if let old = d.string(forKey: "token"), old.isEmpty || Keychain.save(old) { d.removeObject(forKey: "token") }
+        d.removeObject(forKey: "pushToken")
+        // The Keychain outlives an uninstall; a token without a Mac name is a leftover.
+        token = macName.isEmpty ? "" : Keychain.load()
         guard token.isEmpty, !UserDefaults.standard.bool(forKey: "autoPairOff") else { return }
         let info = Bundle.main.infoDictionary ?? [:]
         let t = (info["DHPairToken"] as? String ?? "").trimmingCharacters(in: .whitespaces)
@@ -110,7 +116,8 @@ final class Client {
 
     func save() {
         let d = UserDefaults.standard
-        d.set(host, forKey: "host"); d.set(port, forKey: "port"); d.set(token, forKey: "token"); d.set(macName, forKey: "macName")
+        d.set(host, forKey: "host"); d.set(port, forKey: "port"); d.set(macName, forKey: "macName")
+        Keychain.save(token)
     }
 
     func unpair() {
@@ -131,7 +138,11 @@ final class Client {
             return req
         }) else { return "Can't reach the Mac over the LAN or peer-to-peer. Make sure Wi-Fi and Bluetooth are on." }
         guard status == 200, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let t = j["token"] as? String else {
-            return "Wrong code — check the Mac's Settings page."
+            switch status {
+            case 409: return "Open Settings in DiskHound on the Mac, then try again."
+            case 429: return "Too many wrong codes. The Mac's Settings page shows when to try again."
+            default: return "Wrong code — check the Mac's Settings page."
+            }
         }
         self.token = t
         UserDefaults.standard.set(false, forKey: "autoPairOff")

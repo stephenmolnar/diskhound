@@ -15,7 +15,7 @@
 | `Watcher.swift` | File-level FSEvents over `/` + external mounts; lstat's files ≥ watch threshold |
 | `Database.swift` | SQLite (WAL): `vsamples`, `daily`, `files`, `fsamples`, `dirs`, `dir_hist`, `categories`, `scans`, `events`, `kv` |
 | `Notifier.swift` | Mac banners + APNs (.p8 token auth; `apnsKeyP8`, `apnsKeyId`, `apnsTeamId` from Vault via `Secrets.swift`) |
-| `APIServer.swift` | LAN JSON API + Bonjour + 6-digit pairing for the iPhone |
+| `APIServer.swift` | LAN JSON API + Bonjour + 6-digit pairing for the iPhone (only while Settings is open; locks after 5 wrong codes) |
 | `AgentAPI.swift` | Localhost agent API, token in `~/.config/diskhound/token`; catalog at `/v1/help`, docs in `API.md`. Keep the two in sync |
 | `Models.swift`, `Theme.swift`, `Format.swift` | Copied verbatim into `DiskHoundMobile/` — keep in sync |
 

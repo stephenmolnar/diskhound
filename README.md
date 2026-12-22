@@ -13,7 +13,7 @@ All data stays on your Mac in `~/Library/Application Support/DiskHound/`.
 | | |
 |---|---|
 | ![Explorer](docs/screenshots/explorer.png) | ![Growth Radar](docs/screenshots/growth.png) |
-| **Explorer**: a treemap you can drill into. Amber folders grew this week. | **Growth Radar**: files growing right now, and what grew over time. |
+| **Explorer**: a treemap you can drill into. Amber folders grew this week. | **Growth Radar**: files growing right now and over time, filtered or sorted by disk. |
 | ![Volumes](docs/screenshots/volumes.png) | ![Largest Files](docs/screenshots/largest.png) |
 | **Volumes**: history, daily change and categories for each drive. | **Largest Files**: search and filter every large file. |
 | ![Events](docs/screenshots/events.png) | |
@@ -44,6 +44,10 @@ cd DiskHoundMobile
 cp local.conf.example local.conf   # set DEVELOPMENT_TEAM and BUNDLE_ID
 ./deploy.sh
 ```
+
+The app pairs itself when you install it from your Mac. To pair another phone, open
+**Settings** in DiskHound on the Mac and enter the 6-digit code. Codes work only while
+that page is open, and five wrong ones lock pairing.
 
 ### Pushes
 

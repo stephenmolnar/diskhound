@@ -171,6 +171,7 @@ struct FileRow: View {
     var showGrowth = false
     var showBorn = false
     var maxSize: Int64 = 0
+    var disk: String?
     @State private var confirmTrash = false
     @State private var hover = false
 
@@ -189,6 +190,7 @@ struct FileRow: View {
                 }
             }
             Spacer(minLength: 8)
+            if let disk { Pill(text: disk, color: Theme.cyan) }
             if let s = f.spark, s.count > 2 { Sparkline(values: s, color: Theme.growthColor(f.rate)).frame(width: 70, height: 20) }
             if showGrowth {
                 VStack(alignment: .trailing, spacing: 1) {

@@ -158,7 +158,7 @@ final class AgentAPI {
 
         case ("GET", "/v1/files/growing"):
             let hours = dbl("hours", 24), limit = min(int("limit", 50), 500), minGrowth = Int64(dbl("min_mb", 1) * 1e6)
-            return await bg { Database.shared.growingFiles(since: now - hours * 3600, limit: limit, minGrowth: minGrowth) }
+            return await bg { Database.shared.growingFiles(vol: vol, since: now - hours * 3600, limit: limit, minGrowth: minGrowth) }
 
         case ("GET", "/v1/files/new"):
             let days = dbl("days", 7), minSize = Int64(dbl("min_mb", 100) * 1e6), limit = min(int("limit", 100), 1000)
@@ -187,7 +187,7 @@ final class AgentAPI {
 
         case ("GET", "/v1/folders/growing"):
             let days = int("days", 7), limit = min(int("limit", 40), 500)
-            return await bg { Database.shared.growingDirs(days: days, limit: limit) }
+            return await bg { Database.shared.growingDirs(vol: vol, days: days, limit: limit) }
 
         case ("GET", "/v1/categories"):
             return await bg { Database.shared.categories(vol: vol) }
@@ -304,13 +304,13 @@ final class AgentAPI {
         .init(method: "GET", path: "/v1/volumes/history", params: "vol (id|name|mount, default internal), hours=168, buckets=200", returns: "[VolumePoint{ts,used,free}]"),
         .init(method: "GET", path: "/v1/daily", params: "vol?, days=30", returns: "[DayStat{day,startUsed,endUsed,minFree,maxFree,total}] — per-day storage use"),
         .init(method: "GET", path: "/v1/files/top", params: "vol?, category?, q (path substring)?, min_mb=0, limit=50", returns: "largest tracked files [FileEntry]"),
-        .init(method: "GET", path: "/v1/files/growing", params: "hours=24, min_mb=1, limit=50", returns: "files that grew most in the window, with growth bytes + rate bytes/hour"),
+        .init(method: "GET", path: "/v1/files/growing", params: "vol?, hours=24, min_mb=1, limit=50", returns: "files that grew most in the window, with growth bytes + rate bytes/hour"),
         .init(method: "GET", path: "/v1/files/new", params: "days=7, min_mb=100, limit=100", returns: "files created in the window (firstSeen = birth time)"),
         .init(method: "GET", path: "/v1/files/hot", params: "", returns: "files growing in the last 30 min (live FSEvents), with size sparkline"),
         .init(method: "GET", path: "/v1/files/info", params: "path (required)", returns: "{file, history:[{ts,size}]} for one tracked file"),
         .init(method: "GET", path: "/v1/folders", params: "path? (default volume root), vol?, growth_days=7", returns: "folder size + children sorted by size, each with growth over growth_days"),
         .init(method: "GET", path: "/v1/folders/top", params: "sort=direct|size|files, q (path substring)?, vol?, min_depth=1, limit=50", returns: "folders ranked by bytes held directly (finds folders of millions of small files), total size, or file count"),
-        .init(method: "GET", path: "/v1/folders/growing", params: "days=7, limit=40", returns: "folders (depth ≤ 3) that grew most between scans"),
+        .init(method: "GET", path: "/v1/folders/growing", params: "vol?, days=7, limit=40", returns: "folders (depth ≤ 3) that grew most between scans"),
         .init(method: "GET", path: "/v1/categories", params: "vol?", returns: "[CategoryStat{name,bytes,files}] from the latest scans"),
         .init(method: "GET", path: "/v1/events", params: "days=7, kind?, limit=200", returns: "alerts + history (kinds: lowspace, burn, balloon, milestone, newfile, hugedir, daily, scan, mount, unmount, trash, agent)"),
         .init(method: "POST", path: "/v1/events", params: "JSON {title, detail?, severity 0-2?, path?, notify?: bool} (+ ?vol=)", returns: "log an agent finding into DiskHound's timeline; notify=true also banners the Mac + pushes the iPhone"),

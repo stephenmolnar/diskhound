@@ -6,7 +6,7 @@ BUNDLE_ID="com.example.diskhound"
 # A name from `security find-identity -v -p codesigning`. Empty = ad-hoc.
 SIGN_IDENTITY=""
 
-# iPhone pushes only. The APNs key itself lives in Vault; see README.md.
+# iPhone pushes only. The APNs key itself lives in Vault; see the public repo README.
 VAULT_BUNDLE_ID="com.example.vault"
 # Must equal BUNDLE_ID in DiskHoundMobile/local.conf.
 APNS_TOPIC=""

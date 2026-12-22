@@ -46,8 +46,8 @@ enum Demo {
     // path, GB, GB gained over the last day, age in days
     private static let files: [(String, Double, Double, Double)] = [
         ("/Volumes/Media/Footage/2026/Coastline_A001_C014.mov", 212.4, 0, 21), ("/Volumes/Media/Footage/2026/Coastline_A001_C009.mov", 188.1, 0, 21),
-        ("/Volumes/Media/Masters/Harbor_Master_ProRes.mov", 146.9, 0, 44), ("/Volumes/Media/Archive/2024-projects.tar.zst", 98.2, 0, 300),
-        ("/Volumes/Backup/Clones/macbook-2025.dmg", 91.7, 0, 190),
+        ("/Volumes/Media/Masters/Harbor_Master_ProRes.mov", 146.9, 7.8, 44), ("/Volumes/Media/Archive/2024-projects.tar.zst", 98.2, 0, 300),
+        ("/Volumes/Backup/Clones/macbook-2025.dmg", 91.7, 2.2, 190),
         ("/Users/alex/Library/Containers/com.docker.docker/Data/vms/0/Docker.raw", 58.6, 4.1, 260),
         ("/Users/alex/Movies/Final Cut Projects/Harbor.fcpbundle/render/r_0418.mov", 36.8, 9.7, 5),
         ("/Users/alex/Movies/Exports/Harbor_v7_4K.mov", 28.4, 0, 2.2), ("/Users/alex/Movies/Exports/Harbor_v6_4K.mov", 27.9, 0, 9),
@@ -65,7 +65,7 @@ enum Demo {
         ("/Users/alex/Projects/web-app/logs/server.log", 6.3, 1.9),
         ("/Users/alex/Movies/Final Cut Projects/Harbor.fcpbundle/render/r_0418.mov", 36.8, 1.2),
         ("/Users/alex/Library/Containers/com.docker.docker/Data/vms/0/Docker.raw", 58.6, 0.42),
-        ("/Users/alex/Library/Caches/Player/stream.cache", 4.8, 0.09),
+        ("/Volumes/Media/Masters/Harbor_Master_ProRes.mov", 146.9, 0.9), ("/Users/alex/Library/Caches/Player/stream.cache", 4.8, 0.09),
     ]
 
     @MainActor static func start() {
@@ -81,7 +81,7 @@ enum Demo {
                               etaFullHours: perHour > 0 ? free / perHour : nil, lastScan: now - 5 * 3600, scanning: false)
         }
         m.hot = growing.map { p, size, gain in
-            FileEntry(path: p, size: Int64(size * GB), volume: "internal", firstSeen: 0, lastSeen: now, mtime: now, category: Classifier.category(path: p),
+            FileEntry(path: p, size: Int64(size * GB), volume: volume(p), firstSeen: 0, lastSeen: now, mtime: now, category: Classifier.category(path: p),
                       growth: Int64(gain * GB), rate: gain * 2 * GB,
                       spark: (0..<24).map { i in (size - gain * pow(1 - Double(i) / 23, 1.6)) * GB })
         }

@@ -27,13 +27,13 @@ The live catalog is `GET /v1/help`.
 | `GET /v1/volumes/history` | `vol`, `hours=168`, `buckets=200` | `[{ts, used, free}]` |
 | `GET /v1/daily` | `vol?`, `days=30` | per-day `startUsed`, `endUsed`, `minFree`, `maxFree` |
 | `GET /v1/files/top` | `vol?`, `category?`, `q?`, `min_mb=0`, `limit=50` | largest tracked files |
-| `GET /v1/files/growing` | `hours=24`, `min_mb=1`, `limit=50` | files that grew most, with `growth` and `rate` (bytes/hour) |
+| `GET /v1/files/growing` | `vol?`, `hours=24`, `min_mb=1`, `limit=50` | files that grew most, with `growth` and `rate` (bytes/hour) |
 | `GET /v1/files/new` | `days=7`, `min_mb=100`, `limit=100` | files created in the window |
 | `GET /v1/files/hot` | — | files growing in the last 30 min (live FSEvents) |
 | `GET /v1/files/info` | `path` | one file + its size history |
 | `GET /v1/folders` | `path?`, `vol?`, `growth_days=7` | folder size + children by size, each with growth |
 | `GET /v1/folders/top` | `sort=direct\|size\|files`, `q?`, `vol?`, `min_depth=1`, `limit=50` | folders ranked by bytes held directly (finds folders of millions of small files no file list shows), total size, or file count |
-| `GET /v1/folders/growing` | `days=7`, `limit=40` | folders that grew most between scans |
+| `GET /v1/folders/growing` | `vol?`, `days=7`, `limit=40` | folders that grew most between scans |
 | `GET /v1/categories` | `vol?` | bytes + file counts per category |
 | `GET /v1/events` | `days=7`, `kind?`, `limit=200` | alerts and history |
 | `GET /v1/scan` | — | scan progress and queue |

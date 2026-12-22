@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Network
 
 enum NetFacts {
@@ -21,6 +22,8 @@ enum NetFacts {
 /// LAN JSON API for the DiskHound iPhone companion. Advertised over Bonjour as
 /// `_diskhound._tcp` with the Mac's LAN IP + port in the TXT record. Pairing:
 /// the phone POSTs the 6-digit code shown in Settings and receives the bearer token.
+/// Codes are accepted only while Settings is open; five wrong ones replace the code
+/// and lock pairing, for twice as long each time.
 @MainActor
 @Observable
 final class APIServer {
@@ -31,6 +34,10 @@ final class APIServer {
     private(set) var token = ""
     private(set) var pairCode = ""
     private(set) var pairCodeIssued = Date.distantPast
+    private var pairingOpen: Bool { Nav.shared.page == .settings && NSApp.windows.contains { $0.canBecomeMain && $0.isVisible } }
+    private(set) var pairLockedUntil = Date.distantPast
+    private var pairMisses = 0
+    private var pairLocks = 0
     private(set) var requests = 0
     private(set) var lastClient = "—"
     private(set) var lastClientAt: Double = 0
@@ -141,8 +148,20 @@ final class APIServer {
 
         if path == "/v1/ping" { return json(["ok": "diskhound", "name": Host.current().localizedName ?? "Mac"]) }
         if path == "/v1/pair" && method == "POST" {
-            let code = bodyJSON["code"] as? String ?? ""
-            guard code == pairCode else { return err(403, "bad code") }
+            guard pairingOpen else { return err(409, "open Settings in DiskHound on the Mac") }
+            guard Date() >= pairLockedUntil else { return err(429, "too many wrong codes") }
+            guard bodyJSON["code"] as? String == pairCode else {
+                pairMisses += 1
+                if pairMisses >= 5 {
+                    pairMisses = 0
+                    pairLockedUntil = Date().addingTimeInterval(min(60 * pow(2, Double(pairLocks)), 3600))
+                    pairLocks += 1
+                    rotatePairCode()
+                    Monitor.shared.feed("pairing locked after 5 wrong codes", 3)
+                }
+                return err(403, "bad code")
+            }
+            pairMisses = 0; pairLocks = 0
             rotatePairCode()
             Monitor.shared.feed("paired \(bodyJSON["name"] as? String ?? "iPhone")", 1)
             return json(["token": token, "name": Host.current().localizedName ?? "Mac"])
@@ -171,7 +190,7 @@ final class APIServer {
             return await bg { Database.shared.topFiles(vol: vol, category: cat, limit: Int(q["limit"] ?? "100") ?? 100) }
         case "/v1/files/growing":
             let hours = Double(q["hours"] ?? "24") ?? 24
-            return await bg { Database.shared.growingFiles(since: now - hours * 3600, limit: 100, minGrowth: 1_000_000) }
+            return await bg { Database.shared.growingFiles(vol: vol, since: now - hours * 3600, limit: 100, minGrowth: 1_000_000) }
         case "/v1/files/new":
             let days = Double(q["days"] ?? "7") ?? 7
             return await bg { Database.shared.newFiles(since: now - days * 86400, limit: 150, minSize: 100_000_000) }
@@ -189,7 +208,7 @@ final class APIServer {
             }
         case "/v1/folders/growing":
             let days = Int(q["days"] ?? "7") ?? 7
-            return await bg { Database.shared.growingDirs(days: days, limit: 50) }
+            return await bg { Database.shared.growingDirs(vol: vol, days: days, limit: 50) }
         case "/v1/categories":
             return await bg { Database.shared.categories(vol: vol) }
         case "/v1/events":

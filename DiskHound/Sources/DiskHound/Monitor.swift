@@ -243,8 +243,8 @@ final class Monitor {
 
     // MARK: - Growth tracking
 
-    private func volumeFor(_ path: String) -> String {
-        for v in volumes where !v.isInternal && path.hasPrefix(v.mount + "/") { return v.id }
+    func volumeFor(_ path: String) -> String {
+        for v in volumes where !v.isInternal && (path == v.mount || path.hasPrefix(v.mount + "/")) { return v.id }
         return "internal"
     }
 

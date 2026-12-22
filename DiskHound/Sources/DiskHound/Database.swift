@@ -284,7 +284,7 @@ final class Database: @unchecked Sendable {
     }
 
     /// Files whose size grew the most since `since` (baseline = last sample at/before `since`, else first sample).
-    func growingFiles(since: Double, limit: Int = 100, minGrowth: Int64 = 1) -> [FileEntry] {
+    func growingFiles(vol: String? = nil, since: Double, limit: Int = 100, minGrowth: Int64 = 1) -> [FileEntry] {
         q.sync {
             var out: [FileEntry] = []
             let now = Date().timeIntervalSince1970
@@ -294,8 +294,8 @@ final class Database: @unchecked Sendable {
                                 (SELECT size FROM fsamples s WHERE s.path=f.path ORDER BY ts LIMIT 1), f.size) AS g,
               COALESCE((SELECT MAX(ts) FROM fsamples s WHERE s.path=f.path AND s.ts<=?),
                        (SELECT MIN(ts) FROM fsamples s WHERE s.path=f.path)) AS t0
-            FROM files f WHERE f.gone=0 AND f.last_seen>=? ORDER BY g DESC LIMIT ?
-            """, [since, since, since, limit]) { st in
+            FROM files f WHERE f.gone=0 AND f.last_seen>=? AND (? IS NULL OR f.vol=?) ORDER BY g DESC LIMIT ?
+            """, [since, since, since, vol, vol, limit]) { st in
                 var f = fileRow(st)
                 f.growth = i64(st, 7)
                 let t0 = dbl(st, 8) ?? since
@@ -396,7 +396,7 @@ final class Database: @unchecked Sendable {
     }
 
     /// Folders (depth ≤ 3) that grew the most across scans in the last `days`.
-    func growingDirs(days: Int, limit: Int = 40) -> [DirEntry] {
+    func growingDirs(vol: String? = nil, days: Int, limit: Int = 40) -> [DirEntry] {
         q.sync {
             var out: [DirEntry] = []
             let since = Fmt.dayKey(Date().addingTimeInterval(-Double(days) * 86400))
@@ -404,8 +404,8 @@ final class Database: @unchecked Sendable {
             WITH latest AS (SELECT vol, path, size, day FROM dir_hist h1 WHERE day = (SELECT MAX(day) FROM dir_hist h2 WHERE h2.vol=h1.vol AND h2.path=h1.path)),
                  base AS (SELECT vol, path, size FROM dir_hist h1 WHERE day = (SELECT MIN(day) FROM dir_hist h2 WHERE h2.vol=h1.vol AND h2.path=h1.path AND h2.day>=?))
             SELECT l.path, l.size, l.size - b.size AS g FROM latest l JOIN base b ON b.vol=l.vol AND b.path=l.path
-            WHERE g <> 0 ORDER BY g DESC LIMIT ?
-            """, [since, limit]) { st in
+            WHERE g <> 0 AND (? IS NULL OR l.vol=?) ORDER BY g DESC LIMIT ?
+            """, [since, vol, vol, limit]) { st in
                 out.append(DirEntry(path: str(st, 0), size: i64(st, 1), files: 0, growth: i64(st, 2)))
             }
             return out

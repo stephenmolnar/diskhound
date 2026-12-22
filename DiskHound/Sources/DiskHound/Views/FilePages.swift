@@ -154,7 +154,11 @@ struct FolderStatRow: View {
 // MARK: - Growth radar
 
 struct GrowthPage: View {
+    enum Sort: String, CaseIterable { case growth = "Growth", rate = "Speed", size = "Size", disk = "Disk" }
     let m = Monitor.shared
+    @State private var vol = ""
+    @State private var sort = Sort.growth
+    @State private var known: [Database.KnownVolume] = []
     @State private var hours = 24.0
     @State private var growing: [FileEntry] = []
     @State private var folderDays = 7
@@ -164,11 +168,20 @@ struct GrowthPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("> growth radar").font(Theme.titleFont).foregroundStyle(Theme.neon)
+            HStack(spacing: 14) {
+                Text("> growth radar").font(Theme.titleFont).foregroundStyle(Theme.neon)
+                Spacer()
+                Picker("Disk", selection: $vol) {
+                    Text("All disks").tag("")
+                    ForEach(disks, id: \.id) { d in Text(d.connected ? d.name : "\(d.name) (not connected)").tag(d.id) }
+                }.frame(width: 260)
+                Picker("Sort", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.frame(width: 150)
+            }
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(icon: "flame.fill", text: "Live · growing in the last 30 min", trailing: "FSEvents + 20s re-stat", color: Theme.magenta)
-                if m.hot.isEmpty { Text("Nothing is ballooning right now.").font(Theme.mono(11)).foregroundStyle(Theme.dim).padding(.vertical, 6) }
-                ForEach(m.hot) { f in FileRow(f: f, showGrowth: true).onTapGesture { select(f) } }
+                let hot = sorted(m.hot.filter { vol.isEmpty || $0.volume == vol })
+                if hot.isEmpty { Text("Nothing is ballooning right now.").font(Theme.mono(11)).foregroundStyle(Theme.dim).padding(.vertical, 6) }
+                ForEach(hot) { f in FileRow(f: f, showGrowth: true, disk: diskName(f.volume)).onTapGesture { select(f) } }
             }.hud(Theme.magenta)
 
             HStack(alignment: .top, spacing: 14) {
@@ -180,8 +193,8 @@ struct GrowthPage: View {
                         }.pickerStyle(.segmented).frame(width: 200)
                     }
                     if growing.isEmpty { Text("No growth recorded in this window yet.").font(Theme.mono(11)).foregroundStyle(Theme.dim) }
-                    ForEach(growing) { f in
-                        FileRow(f: f, showGrowth: true)
+                    ForEach(sorted(growing)) { f in
+                        FileRow(f: f, showGrowth: true, disk: diskName(f.volume))
                             .background(RoundedRectangle(cornerRadius: 4).strokeBorder(selected?.path == f.path ? Theme.amber : .clear))
                             .onTapGesture { select(f) }
                     }
@@ -192,7 +205,7 @@ struct GrowthPage: View {
                         Picker("", selection: $folderDays) { Text("7d").tag(7); Text("30d").tag(30); Text("90d").tag(90) }.pickerStyle(.segmented).frame(width: 140)
                     }
                     let mx = folders.map { abs($0.growth) }.max() ?? 1
-                    ForEach(folders) { d in
+                    ForEach(sortedFolders) { d in
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Text(Fmt.shortPath(d.path)).font(Theme.mono(11)).lineLimit(1).truncationMode(.head)
@@ -205,7 +218,7 @@ struct GrowthPage: View {
                             }.frame(height: 3)
                         }
                         .padding(.vertical, 2)
-                        .contextMenu { Button("Open in Explorer") { Nav.shared.explorerPath = d.path; Nav.shared.page = .explorer } }
+                        .contextMenu { Button("Open in Explorer") { Nav.shared.explorerVolume = m.volumeFor(d.path); Nav.shared.explorerPath = d.path; Nav.shared.page = .explorer } }
                     }
                     if folders.isEmpty { Text("Needs two scans on different days to compare.").font(Theme.mono(11)).foregroundStyle(Theme.dim) }
                 }.hud(Theme.cyan).frame(width: 460)
@@ -228,13 +241,47 @@ struct GrowthPage: View {
                 }.hud(Theme.amber)
             }
         }
-        .task(id: hours) {
-            let since = Date().timeIntervalSince1970 - hours * 3600
-            growing = await Task.detached { Database.shared.growingFiles(since: since, limit: 60, minGrowth: 1_000_000) }.value
+        .task(id: "\(hours)|\(vol)|\(sort == .disk)|\(disks.count)") {
+            let since = Date().timeIntervalSince1970 - hours * 3600, vols = queried
+            growing = await Task.detached {
+                vols.flatMap { Database.shared.growingFiles(vol: $0, since: since, limit: 60 / vols.count, minGrowth: 1_000_000) }
+            }.value
         }
-        .task(id: folderDays) {
-            let d = folderDays
-            folders = await Task.detached { Database.shared.growingDirs(days: d, limit: 30) }.value
+        .task(id: "\(folderDays)|\(vol)|\(sort == .disk)|\(disks.count)") {
+            let d = folderDays, vols = queried
+            folders = await Task.detached { vols.flatMap { Database.shared.growingDirs(vol: $0, days: d, limit: 30 / vols.count) } }.value
+        }
+        .task { known = await Task.detached { Database.shared.knownVolumes() }.value }
+    }
+
+    private var disks: [(id: String, name: String, connected: Bool)] {
+        let on = m.volumes.map { (id: $0.id, name: $0.name, connected: true) }
+        return on + known.filter { k in !on.contains { $0.id == k.id } }.map { (id: $0.id, name: $0.name, connected: false) }
+    }
+
+    /// Volumes to query. Sorting by disk asks for each one, so a busy disk can't fill the whole list.
+    private var queried: [String?] {
+        if !vol.isEmpty { return [vol] }
+        return sort == .disk && !disks.isEmpty ? disks.prefix(30).map(\.id) : [nil]
+    }
+
+    private func diskName(_ id: String) -> String? { vol.isEmpty && disks.count > 1 ? disks.first { $0.id == id }?.name : nil }
+    private func rank(_ id: String) -> Int { disks.firstIndex { $0.id == id } ?? .max }
+
+    private func sorted(_ files: [FileEntry]) -> [FileEntry] {
+        switch sort {
+        case .growth: return files.sorted { $0.growth > $1.growth }
+        case .rate: return files.sorted { $0.rate > $1.rate }
+        case .size: return files.sorted { $0.size > $1.size }
+        case .disk: return files.sorted { (rank($0.volume), -$0.growth) < (rank($1.volume), -$1.growth) }
+        }
+    }
+
+    private var sortedFolders: [DirEntry] {
+        switch sort {
+        case .growth, .rate: return folders.sorted { $0.growth > $1.growth }
+        case .size: return folders.sorted { $0.size > $1.size }
+        case .disk: return folders.sorted { (rank(m.volumeFor($0.path)), -$0.growth) < (rank(m.volumeFor($1.path)), -$1.growth) }
         }
     }
 
