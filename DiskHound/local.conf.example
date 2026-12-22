@@ -1,0 +1,15 @@
+# Copy to local.conf (gitignored) and fill in. Everything is optional.
+
+# Reverse-DNS id for your build.
+BUNDLE_ID="com.example.diskhound"
+
+# A name from `security find-identity -v -p codesigning`. Empty = ad-hoc.
+SIGN_IDENTITY=""
+
+# iPhone pushes only. The APNs key itself lives in Vault; see README.md.
+VAULT_BUNDLE_ID="com.example.vault"
+# Must equal BUNDLE_ID in DiskHoundMobile/local.conf.
+APNS_TOPIC=""
+
+# 1 = record this checkout's path inside the installed app bundle.
+STAMP_SOURCE_PATH=0

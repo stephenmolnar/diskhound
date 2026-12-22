@@ -1,0 +1,13 @@
+# Copy to local.conf (gitignored) and fill in.
+
+# Required: your Apple Developer team ID.
+DEVELOPMENT_TEAM=""
+
+# Must be unique to you; use the same value for APNS_TOPIC in DiskHound/local.conf.
+BUNDLE_ID="com.example.diskhoundmobile"
+
+# LaunchAgent that retries queued Wi-Fi installs.
+AUTOINSTALL_LABEL="com.example.diskhound-ios-autoinstall"
+
+# Optional command to run after the install attempt.
+POST_INSTALL_CMD=""
